@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Playful Prank — Open in Browser</title>
+  <style>
+    /* page layout */
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{background:#000;color:#b6ffb6;overflow:hidden;display:flex;align-items:center;justify-content:center}
+
+    /* subtle matrix lines */
+    .matrix{position:fixed;inset:0;pointer-events:none;opacity:0.12;background-image:linear-gradient(transparent 50%, rgba(0,255,100,0.03) 50%), repeating-linear-gradient(90deg, rgba(0,255,100,0.02) 0 1px, transparent 1px 20px);mix-blend-mode:screen}
+
+    /* big skull in background */
+    .skull-wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0}
+    svg.skull{width:70vmin;height:70vmin;opacity:0.15;filter:blur(1px) drop-shadow(0 0 10px rgba(0,255,120,0.08));transform:scale(1.08) rotate(-6deg)}
+
+    /* center card */
+    .card{position:relative;z-index:5;padding:40px 60px;border-radius:12px;background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.6));backdrop-filter: blur(6px);box-shadow:0 10px 40px rgba(0,0,0,0.7);text-align:center;border:1px solid rgba(0,255,120,0.06)}
+    h1{font-size:clamp(24px,5vw,56px);margin:0 0 8px;letter-spacing:1px}
+    p.sub{margin:0;font-size:14px;color:rgba(182,255,182,0.8)}
+
+    /* glitchy text */
+    .glitch{position:relative;color:#b6ffb6;font-weight:700}
+    .glitch::before,.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;padding:0;transform:translate(0,0);mix-blend-mode:screen;opacity:0.8}
+    .glitch::before{color:#7fffb3;z-index:-1;clip-path:polygon(0 0,100% 0,100% 45%,0 50%);animation:glitchTop 2.5s infinite linear}
+    .glitch::after{color:#a6fffd;z-index:-2;clip-path:polygon(0 55%,100% 50%,100% 100%,0 100%);animation:glitchBot 3s infinite linear}
+    @keyframes glitchTop{0%{transform:translate(0,0)}20%{transform:translate(-4px,-2px)}40%{transform:translate(2px,1px)}60%{transform:translate(-2px,0)}80%{transform:translate(1px,-1px)}100%{transform:translate(0,0)} }
+    @keyframes glitchBot{0%{transform:translate(0,0)}18%{transform:translate(3px,2px)}38%{transform:translate(-2px,-1px)}58%{transform:translate(2px,0)}78%{transform:translate(-1px,1px)}100%{transform:translate(0,0)} }
+
+    /* balloon area */
+    .balloon-area{position:fixed;left:0;right:0;bottom:-10vh;top:0;pointer-events:none;z-index:4}
+    .balloon{position:absolute;bottom:-10vh;width:80px;height:110px;border-radius:60% 60% 52% 52%;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
+    .string{position:absolute;left:50%;transform:translateX(-50%);bottom:-50px;width:2px;height:70px;background:rgba(255,255,255,0.12)}
+
+    /* balloon float animation */
+    @keyframes floatUp{0%{transform:translateY(0) rotate(-3deg)}100%{transform:translateY(-140vh) rotate(6deg)} }
+
+    /* pop animation */
+    .pop{animation:pop .35s forwards}
+    @keyframes pop{0%{transform:scale(1)}60%{transform:scale(1.12)}100%{transform:scale(0);opacity:0}}
+
+    /* helper small text */
+    .hint{margin-top:10px;font-size:13px;color:rgba(182,255,182,0.55)}
+
+    /* tiny responsive */
+    @media (max-width:480px){.card{padding:28px 20px}}
+  </style>
+</head>
+<body>
+  <div class="matrix"></div>
+  <div class="skull-wrap">
+    <!-- simple skull svg, decorative -->
+    <svg class="skull" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+      <g transform="translate(0,0)">
+        <path fill="currentColor" d="M256 16C132 16 32 116 32 240c0 75 42 138 104 169v63c0 13 11 24 24 24h16c4 0 8-2 11-5 13-13 42-31 83-31s70 18 83 31c3 3 7 5 11 5h16c13 0 24-11 24-24v-63c62-31 104-94 104-169 0-124-100-224-224-224zM176 224a40 40 0 1 1 0 80 40 40 0 0 1 0-80zm160 0a40 40 0 1 1 0 80 40 40 0 0 1 0-80z"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="card" role="main">
+    <h1 class="glitch" id="message" data-text="u are hacked">u are hacked</h1>
+    <p class="sub">This is a playful prank — nothing bad will happen. Relax 🙂</p>
+    <p class="hint">Open this file in your browser. Click any balloon to pop it.</p>
+  </div>
+
+  <div class="balloon-area" id="balloonArea"></div>
+
+  <script>
+    // Small utility to play a short pop sound using WebAudio
+    function playPop() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(800, ctx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.04);
+        g.gain.setValueAtTime(0.2, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.16);
+      } catch (e) { /* ignore on browsers that block audio */ }
+    }
+
+    // after a few seconds change the message to "just kidding" and release balloons
+    const messageEl = document.getElementById('message');
+    function setMessage(text){ messageEl.textContent = text; messageEl.setAttribute('data-text', text); }
+
+    // create balloons
+    const colors = ['#ff6b6b','#ffd86b','#6bffd8','#6b8bff','#c86bff'];
+    const area = document.getElementById('balloonArea');
+    function spawnBalloons(n){
+      for(let i=0;i<n;i++){
+        const b = document.createElement('div'); b.className='balloon';
+        // random size and position
+        const size = 60 + Math.random()*60; b.style.width = size + 'px'; b.style.height = (size*1.25) + 'px';
+        const left = Math.random()*90; b.style.left = left + 'vw';
+        b.style.bottom = (-Math.random()*20 - 10) + 'vh';
+        const color = colors[Math.floor(Math.random()*colors.length)]; b.style.background = color; b.style.color = 'black';
+        b.style.boxShadow = '0 6px 18px rgba(0,0,0,0.25)';
+        // float duration
+        const dur = 8 + Math.random()*8; b.style.animation = `floatUp ${dur}s linear forwards`;
+
+        // inner string
+        const s = document.createElement('div'); s.className='string'; b.appendChild(s);
+
+        // allow popping on click or when reaching top
+        b.addEventListener('click', ()=>popBalloon(b,true));
+        b.addEventListener('animationend', ()=>popBalloon(b,false));
+
+        area.appendChild(b);
+        // small random delay before motion starts (so they don't all move together)
+        b.style.animationDelay = (Math.random()*1.2)+'s';
+      }
+    }
+
+    function popBalloon(b,manual){
+      if(!b || b.dataset.popped) return; b.dataset.popped = '1';
+      // play sound on manual pop
+      if(manual) playPop();
+      // particle burst using small span elements
+      for(let i=0;i<8;i++){
+        const p = document.createElement('span');
+        p.style.position='absolute'; p.style.left='50%'; p.style.top='40%';
+        p.style.width = '8px'; p.style.height='8px'; p.style.borderRadius='50%';
+        p.style.background = 'white'; p.style.transform='translate(-50%,-50%)';
+        p.style.opacity='0.95'; p.style.pointerEvents='none';
+        b.appendChild(p);
+        const dx = (Math.random()-0.5)*140; const dy = (Math.random()-1.2)*160;
+        p.animate([
+          { transform: `translate(-50%,-50%) translate(0,0) scale(1)`, opacity:1 },
+          { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(0.6)`, opacity:0 }
+        ],{duration:500 + Math.random()*400, easing:'cubic-bezier(.2,.7,.2,1)'});
+      }
+      b.classList.add('pop');
+      // tiny confetti behind
+      const conf = document.createElement('div'); conf.style.position='absolute'; conf.style.inset='-10px'; conf.style.pointerEvents='none'; b.appendChild(conf);
+      setTimeout(()=>{ try{ b.remove(); }catch(e){} }, 650);
+    }
+
+    // timeline: after 3s show "just kidding" then spawn balloons
+    setTimeout(()=>{
+      setMessage('just kidding');
+      spawnBalloons(10);
+    }, 3000);
+
+    // accessibility: let space toggle message
+    document.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); setMessage( messageEl.textContent.includes('just') ? 'u are hacked' : 'just kidding'); if(messageEl.textContent.includes('just')) spawnBalloons(6); } });
+
+    // gentle cheeky beep when page loads (short)
+    window.addEventListener('load', ()=>{
+      try{ const ctx = new (window.AudioContext||window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.type='sine'; o.frequency.value=440; g.gain.value=0.02; o.connect(g); g.connect(ctx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.08); o.stop(ctx.currentTime+0.09);
+      }catch(e){}
+    });
+  </script>
+</body>
+</html>
